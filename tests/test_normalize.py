@@ -62,6 +62,25 @@ def test_normalize_rights_entry_no_match_unchanged():
     assert normalize_rights_entry(entry) == entry
 
 
+def test_normalize_rights_entry_junk_gives_none():
+    assert normalize_rights_entry({"rights": "No license available"}) is None
+    assert normalize_rights_entry(42) is None
+
+
+def test_normalize_rights_list_keeps_deposit_uri_of_a_repeat():
+    out = normalize_rights_list([
+        "CC BY 4.0",
+        {"rights": "CC-BY-4.0", "rightsUri": "https://creativecommons.org/licenses/by/4.0/legalcode"},
+    ])
+    assert len(out) == 1
+    assert out[0]["rightsUri"] == "https://creativecommons.org/licenses/by/4.0/legalcode"
+
+
+def test_normalize_rights_list_malformed_values_do_not_crash():
+    out = normalize_rights_list([{"rights": ["a", "b"]}, {"rights": "Proprietary"}])
+    assert {"rights": "Proprietary"} in out
+
+
 def test_normalize_rights_entry_rights_statement():
     # "All rights reserved" is the In Copyright rights statement
     out = normalize_rights_entry({"rights": "All rights reserved"})

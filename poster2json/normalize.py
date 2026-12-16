@@ -96,9 +96,9 @@ def normalize_rights_entry(entry):
     """Normalize one rightsList entry with the shared policy (fairly.licenses).
 
     A recognized license becomes a clean entry (name, SPDX id, URLs); unrecognized
-    text is returned unchanged; an entry that is only junk gives None."""
-    out = _fairly_rights_entry(entry)
-    return entry if out is None else out
+    text is returned unchanged; an entry that is only junk, or not a dict or
+    string, gives None."""
+    return _fairly_rights_entry(entry)
 
 
 def normalize_rights_list(rights_list) -> list:
@@ -108,7 +108,7 @@ def normalize_rights_list(rights_list) -> list:
         rights_list = [rights_list]
     if not isinstance(rights_list, list):
         return rights_list
-    out, seen = [], set()
+    out, seen = [], {}
     for raw in rights_list:
         e = _fairly_rights_entry(raw)
         if e is None:
@@ -118,11 +118,25 @@ def normalize_rights_list(rights_list) -> list:
             if any(_is_rights_junk(t) for t in texts):
                 continue
         key = e.get("rightsIdentifier") or e.get("rights")
-        if key in seen:
+        if not isinstance(key, str):
+            out.append(e)               # malformed value: keep it, no dedup
             continue
-        seen.add(key)
+        if key in seen:
+            _keep_deposit_uri(seen[key], e)
+            continue
+        seen[key] = e
         out.append(e)
     return out
+
+
+def _keep_deposit_uri(kept, repeat):
+    """A repeat of a license may carry the deposit's own license URL (a legalcode
+    link) where the kept entry only has the default one: keep the deposit's."""
+    info = _license_info(kept.get("rightsIdentifier") or "") if kept.get("rightsIdentifier") else None
+    default = info["uri"] if info else None
+    uri = repeat.get("rightsUri")
+    if uri and kept.get("rightsUri") == default and uri != default:
+        kept["rightsUri"] = uri
 
 
 def _license_info_known(entry) -> bool:
