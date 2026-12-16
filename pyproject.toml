@@ -101,7 +101,7 @@ isort = "^5.10"
 # Linters
 mypy = "^1.0"
 pydocstyle = "^6.1"
-pylint = "~2.15"
+pylint = ">=2.15,<4.1"
 wrapt = "*"
 
 # Testing
