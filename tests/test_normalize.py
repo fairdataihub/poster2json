@@ -58,8 +58,15 @@ def test_normalize_rights_entry_match_fills_spdx_fields():
 
 
 def test_normalize_rights_entry_no_match_unchanged():
-    entry = {"rights": "All rights reserved"}
+    entry = {"rights": "Proprietary"}
     assert normalize_rights_entry(entry) == entry
+
+
+def test_normalize_rights_entry_rights_statement():
+    # "All rights reserved" is the In Copyright rights statement
+    out = normalize_rights_entry({"rights": "All rights reserved"})
+    assert out["rights"] == "In Copyright"
+    assert "rightsIdentifier" not in out
 
 
 def test_normalize_rights_entry_falls_back_to_identifier_then_uri():
@@ -70,11 +77,29 @@ def test_normalize_rights_entry_falls_back_to_identifier_then_uri():
     assert out["rights"] == "Creative Commons Attribution 4.0 International"
 
 
-def test_normalize_rights_entry_does_not_overwrite_existing_uri():
+def test_normalize_rights_entry_keeps_deposit_license_uri():
+    out = normalize_rights_entry(
+        {"rights": "CC-BY-4.0",
+         "rightsUri": "https://creativecommons.org/licenses/by/4.0/legalcode"}
+    )
+    assert out["rightsUri"] == "https://creativecommons.org/licenses/by/4.0/legalcode"
+    # a URL that is not a license URL is replaced by the license's own
     out = normalize_rights_entry(
         {"rights": "CC-BY-4.0", "rightsUri": "https://custom.example/cc-by-4.0"}
     )
-    assert out["rightsUri"] == "https://custom.example/cc-by-4.0"
+    assert out["rightsUri"] == "https://creativecommons.org/licenses/by/4.0/"
+
+
+def test_normalize_rights_list_drops_poster_junk_and_repeats():
+    out = normalize_rights_list([
+        {"rights": "RESEARCH POSTER PRESENTATION DESIGN 2019"},
+        {"rights": "This project has received funding from Horizon 2020"},
+        "CC BY 4.0",
+        {"rightsUri": "https://creativecommons.org/licenses/by/4.0/"},
+        {"rights": "Proprietary"},
+    ])
+    assert [e.get("rightsIdentifier") for e in out] == ["CC-BY-4.0", None]
+    assert out[1] == {"rights": "Proprietary"}
 
 
 def test_normalize_rights_list_handles_mix():

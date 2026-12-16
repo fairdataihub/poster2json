@@ -9,342 +9,33 @@ Constraints worth knowing:
 """
 import re
 import unicodedata
-from typing import Dict, List, Optional, Tuple
+from typing import Optional
+
+from fairly.licenses import (
+    license_info as _license_info,
+    normalize as _normalize_license,
+    normalize_rights_entry as _fairly_rights_entry,
+)
 
 
 # ---------------------------------------------------------------------------
 # License normalization
 # ---------------------------------------------------------------------------
 
-_LICENSE_RECORDS: List[Dict] = [
-    {
-        "spdx": "CC-BY-4.0",
-        "name": "Creative Commons Attribution 4.0 International",
-        "uri": "https://creativecommons.org/licenses/by/4.0/",
-        "aliases": [
-            "CC-BY-4.0", "CC BY 4.0", "CC-BY 4.0", "CCBY4.0",
-            "cc-by-4.0", "cc-by", "CC-BY", "CC BY",
-            "Creative Commons Attribution 4.0 International",
-            "Creative Commons Attribution 4.0 International License",
-            "Creative Commons Attribution 4.0 International license",
-            "Creative Commons Attribution 4.0",
-            "Creative Commons Attribution 4.0 International (CC BY 4.0)",
-            "Attribution 4.0 International",
-            "Creative Commons Namensnennung 4.0 International Lizenz",
-            "Creative Commons Namensnennung 4.0 International Lizenz (CC BY 4.0)",
-            "Creative Commons Namensnennung 4.0 International (CC BY 4.0)",
-            "Creative Commons Namensnennung 4.0 International",
-            "This work is licensed under a Creative Commons Attribution 4.0 International License.",
-            "This work is licensed under a Creative Commons Attribution 4.0 International License",
-            "Attribution 4.0 International (CC BY 4.0)",
-            "Attribution 4.0 International",
-            "Creative Commons Attribution 4.0 License",
-        ],
-    },
-    {
-        "spdx": "CC-BY-SA-4.0",
-        "name": "Creative Commons Attribution-ShareAlike 4.0 International",
-        "uri": "https://creativecommons.org/licenses/by-sa/4.0/",
-        "aliases": [
-            "CC-BY-SA-4.0", "CC BY-SA 4.0", "CC-BY-SA 4.0", "CC BY-SA", "CCBYSA4.0",
-            "Creative Commons Attribution-ShareAlike 4.0 International",
-            "Creative Commons Attribution-ShareAlike 4.0 International License",
-            "Attribution-ShareAlike 4.0 International",
-        ],
-    },
-    {
-        "spdx": "CC-BY-NC-4.0",
-        "name": "Creative Commons Attribution-NonCommercial 4.0 International",
-        "uri": "https://creativecommons.org/licenses/by-nc/4.0/",
-        "aliases": [
-            "CC-BY-NC-4.0", "CC BY-NC 4.0", "CC-BY-NC 4.0", "CC BY-NC", "CC-BY-NC", "CCBYNC4.0",
-            "Creative Commons Attribution-NonCommercial 4.0 International",
-            "Creative Commons Attribution-NonCommercial 4.0 International License",
-            "Attribution-NonCommercial 4.0 International",
-        ],
-    },
-    {
-        "spdx": "CC-BY-ND-4.0",
-        "name": "Creative Commons Attribution-NoDerivatives 4.0 International",
-        "uri": "https://creativecommons.org/licenses/by-nd/4.0/",
-        "aliases": [
-            "CC-BY-ND-4.0", "CC BY-ND 4.0", "CC-BY-ND 4.0",
-            "Creative Commons Attribution-NoDerivatives 4.0 International",
-            "Creative Commons Attribution-NoDerivatives 4.0 International License",
-        ],
-    },
-    {
-        "spdx": "CC-BY-NC-SA-4.0",
-        "name": "Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International",
-        "uri": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-        "aliases": [
-            "CC-BY-NC-SA-4.0", "CC BY-NC-SA 4.0", "CC-BY-NC-SA 4.0",
-            "Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International",
-            "Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License",
-        ],
-    },
-    {
-        "spdx": "CC-BY-NC-ND-4.0",
-        "name": "Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International",
-        "uri": "https://creativecommons.org/licenses/by-nc-nd/4.0/",
-        "aliases": [
-            "CC-BY-NC-ND-4.0", "CC BY-NC-ND 4.0", "CC-BY-NC-ND 4.0",
-            "Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International",
-            "Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International License",
-            "This work is licensed under a Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International License.",
-            "This work is licensed under a Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International License",
-        ],
-    },
-    {
-        "spdx": "CC-BY-3.0",
-        "name": "Creative Commons Attribution 3.0 Unported",
-        "uri": "https://creativecommons.org/licenses/by/3.0/",
-        "aliases": [
-            "CC-BY-3.0", "CC BY 3.0", "cc-by-3.0-us",
-            "Creative Commons Attribution 3.0",
-            "Creative Commons Attribution 3.0 Unported",
-        ],
-    },
-    {
-        "spdx": "CC-BY-SA-3.0",
-        "name": "Creative Commons Attribution-ShareAlike 3.0 Unported",
-        "uri": "https://creativecommons.org/licenses/by-sa/3.0/",
-        "aliases": [
-            "CC-BY-SA-3.0", "CC BY-SA 3.0",
-            "Creative Commons Attribution-ShareAlike 3.0 Unported",
-        ],
-    },
-    {
-        "spdx": "CC-BY-2.0",
-        "name": "Creative Commons Attribution 2.0 Generic",
-        "uri": "https://creativecommons.org/licenses/by/2.0/",
-        "aliases": ["CC-BY-2.0", "CC BY 2.0"],
-    },
-    {
-        "spdx": "CC0-1.0",
-        "name": "Creative Commons Zero 1.0 Universal",
-        "uri": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "aliases": [
-            "CC0-1.0", "CC0 1.0", "CC0",
-            "cc-zero", "cc0", "CC Zero",
-            "Creative Commons Zero 1.0 Universal",
-            "Creative Commons Zero",
-            "Public Domain Dedication",
-            "Public Domain",
-        ],
-    },
-    {
-        "spdx": "MIT",
-        "name": "MIT License",
-        "uri": "https://opensource.org/licenses/MIT",
-        "aliases": ["MIT", "MIT License"],
-    },
-    {
-        "spdx": "Apache-2.0",
-        "name": "Apache License 2.0",
-        "uri": "https://www.apache.org/licenses/LICENSE-2.0",
-        "aliases": [
-            "Apache-2.0", "Apache 2.0", "Apache License 2.0",
-            "Apache License Version 2.0",
-        ],
-    },
-    {
-        "spdx": "BSD-3-Clause",
-        "name": 'BSD 3-Clause "New" or "Revised" License',
-        "uri": "https://opensource.org/licenses/BSD-3-Clause",
-        "aliases": [
-            "BSD-3-Clause", "BSD 3-Clause", "BSD 3 Clause",
-            "BSD 3-Clause License", "New BSD License", "Revised BSD License",
-        ],
-    },
-    {
-        "spdx": "BSD-2-Clause",
-        "name": 'BSD 2-Clause "Simplified" License',
-        "uri": "https://opensource.org/licenses/BSD-2-Clause",
-        "aliases": [
-            "BSD-2-Clause", "BSD 2-Clause", "Simplified BSD License",
-        ],
-    },
-    {
-        "spdx": "GPL-3.0",
-        "name": "GNU General Public License v3.0",
-        "uri": "https://www.gnu.org/licenses/gpl-3.0.html",
-        "aliases": [
-            "GPL-3.0", "GPLv3", "GPL 3.0",
-            "GNU General Public License v3.0",
-            "GNU GPL v3", "GPL-3.0-only", "GPL-3.0-or-later",
-        ],
-    },
-    {
-        "spdx": "GPL-2.0",
-        "name": "GNU General Public License v2.0",
-        "uri": "https://www.gnu.org/licenses/gpl-2.0.html",
-        "aliases": [
-            "GPL-2.0", "GPLv2", "GPL 2.0",
-            "GNU General Public License v2.0",
-            "GPL-2.0-only", "GPL-2.0-or-later",
-        ],
-    },
-    {
-        "spdx": "LGPL-3.0",
-        "name": "GNU Lesser General Public License v3.0",
-        "uri": "https://www.gnu.org/licenses/lgpl-3.0.html",
-        "aliases": [
-            "LGPL-3.0", "LGPLv3",
-            "GNU Lesser General Public License v3.0",
-            "LGPL-3.0-only", "LGPL-3.0-or-later",
-        ],
-    },
-    {
-        "spdx": "MPL-2.0",
-        "name": "Mozilla Public License 2.0",
-        "uri": "https://www.mozilla.org/MPL/2.0/",
-        "aliases": ["MPL-2.0", "Mozilla Public License 2.0", "MPL 2.0"],
-    },
-]
-
-
-def _strip_alphanumeric(s: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", s.lower())
-
-
-def _extract_integers(s: str) -> Tuple[int, ...]:
-    return tuple(int(m.group()) for m in re.finditer(r"\d+", s))
-
-
-def _alpha_only(s: str) -> str:
-    return re.sub(r"[^a-z]", "", s.lower())
-
-
-def _levenshtein(a: str, b: str) -> int:
-    if a == b:
-        return 0
-    if not a:
-        return len(b)
-    if not b:
-        return len(a)
-    prev = list(range(len(b) + 1))
-    for i, ca in enumerate(a, 1):
-        curr = [i]
-        for j, cb in enumerate(b, 1):
-            cost = 0 if ca == cb else 1
-            curr.append(min(curr[-1] + 1, prev[j] + 1, prev[j - 1] + cost))
-        prev = curr
-    return prev[-1]
-
-
-def _build_tables():
-    by_alias: Dict[str, str] = {}
-    by_spdx: Dict[str, Dict] = {}
-    alpha_index: Dict[Tuple[Tuple[int, ...], str], str] = {}
-    for rec in _LICENSE_RECORDS:
-        spdx = rec["spdx"]
-        by_spdx[spdx] = rec
-        for alias in rec["aliases"]:
-            stripped = _strip_alphanumeric(alias)
-            if stripped:
-                by_alias[stripped] = spdx
-            ints = _extract_integers(alias)
-            alpha = _alpha_only(alias)
-            if alpha:
-                alpha_index.setdefault((ints, alpha), spdx)
-    return by_alias, by_spdx, alpha_index
-
-
-_BY_ALIAS, _BY_SPDX, _ALPHA_INDEX = _build_tables()
+# The license policy has one copy, fairly.licenses (PyPI fair-ly-accurate), shared
+# with poster-repo-to-json and envision-discovery. This module only adds the poster
+# boilerplate that extraction picks up as "rights" text (poster templates, funding
+# notes, disclaimers) on top of fairly's own junk test.
 
 
 def _match_license(text: str) -> Optional[str]:
-    """Return canonical SPDX id for `text`, or None if no confident match."""
-    if not text or not isinstance(text, str):
+    """Return the SPDX id for `text`, or None if it is not an SPDX license."""
+    canon = _normalize_license(text)
+    if canon is None:
         return None
+    info = _license_info(canon)
+    return canon if info and info["spdx"] else None
 
-    stripped = _strip_alphanumeric(text)
-    if not stripped:
-        return None
-    if stripped in _BY_ALIAS:
-        return _BY_ALIAS[stripped]
-
-    ints = _extract_integers(text)
-    alpha = _alpha_only(text)
-    if not alpha:
-        return None
-    candidates = set()
-    for (cand_ints, cand_alpha), spdx in _ALPHA_INDEX.items():
-        if cand_ints != ints:
-            continue
-        if _levenshtein(alpha, cand_alpha) <= 1:
-            candidates.add(spdx)
-    if len(candidates) == 1:
-        return candidates.pop()
-
-    return None
-
-
-def normalize_rights_entry(entry: dict) -> dict:
-    """Normalize a single rightsList entry to SPDX form when confidently matched.
-
-    Reads `rights`, then `rightsIdentifier`, then `rightsUri` until something
-    matches. Fills SPDX-aligned fields on success and leaves unknown licenses
-    untouched (no destructive overwrite).
-    """
-    if not isinstance(entry, dict):
-        return entry
-
-    spdx = None
-    for key in ("rights", "rightsIdentifier", "rightsUri"):
-        candidate = entry.get(key)
-        if isinstance(candidate, str):
-            spdx = _match_license(candidate)
-            if spdx:
-                break
-    if not spdx:
-        return entry
-
-    rec = _BY_SPDX[spdx]
-    out = dict(entry)
-    out["rights"] = rec["name"]
-    out["rightsIdentifier"] = spdx
-    out["rightsIdentifierScheme"] = "SPDX"
-    out["schemeUri"] = "https://spdx.org/licenses/"
-    if not out.get("rightsUri"):
-        out["rightsUri"] = rec["uri"]
-    return out
-
-
-_CC_URL_RE = re.compile(
-    r"https?://creativecommons\.org/(?:licenses|publicdomain)/"
-    r"([-a-z]+)/(\d+\.\d+)",
-    re.IGNORECASE,
-)
-
-_CC_SLUG_TO_SPDX = {
-    "by": "CC-BY",
-    "by-sa": "CC-BY-SA",
-    "by-nc": "CC-BY-NC",
-    "by-nd": "CC-BY-ND",
-    "by-nc-sa": "CC-BY-NC-SA",
-    "by-nc-nd": "CC-BY-NC-ND",
-    "zero": "CC0",
-}
-
-
-def _match_cc_url(text: str) -> Optional[str]:
-    m = _CC_URL_RE.search(text)
-    if not m:
-        return None
-    slug, version = m.group(1).lower(), m.group(2)
-    prefix = _CC_SLUG_TO_SPDX.get(slug)
-    if not prefix:
-        return None
-    return f"{prefix}-{version}" if prefix != "CC0" else f"{prefix}-{version}"
-
-
-_KNOWN_NON_SPDX = frozenset({
-    "in copyright", "all rights reserved",
-    "copyright not evaluated", "copyright undetermined",
-    "other-at", "other-open", "other-closed", "other-nc", "other-pd", "other",
-})
 
 _JUNK_PATTERNS = [
     re.compile(r"^(license|rights|copyright|null|not specified|unknown)$", re.I),
@@ -398,84 +89,44 @@ def _is_rights_junk(text: str) -> bool:
     text = text.strip()
     if len(text) > 200:
         return True
-    for pat in _JUNK_PATTERNS:
-        if pat.search(text):
-            return True
-    return False
+    return any(pat.search(text) for pat in _JUNK_PATTERNS)
 
 
-def _coerce_to_dict(entry) -> Optional[Dict]:
-    if isinstance(entry, dict):
-        return entry
-    if isinstance(entry, str):
-        text = entry.strip()
-        if not text:
-            return None
-        return {"rights": text}
-    return None
+def normalize_rights_entry(entry):
+    """Normalize one rightsList entry with the shared policy (fairly.licenses).
+
+    A recognized license becomes a clean entry (name, SPDX id, URLs); unrecognized
+    text is returned unchanged; an entry that is only junk gives None."""
+    out = _fairly_rights_entry(entry)
+    return entry if out is None else out
 
 
 def normalize_rights_list(rights_list) -> list:
+    """Clean a whole rightsList: licenses become clean entries, poster and generic
+    junk is dropped, repeats of one license are dropped."""
     if isinstance(rights_list, str):
         rights_list = [rights_list]
     if not isinstance(rights_list, list):
         return rights_list
-
-    out = []
+    out, seen = [], set()
     for raw in rights_list:
-        entry = _coerce_to_dict(raw)
-        if entry is None:
+        e = _fairly_rights_entry(raw)
+        if e is None:
             continue
-
-        all_text = " ".join(
-            str(v) for v in entry.values() if isinstance(v, str)
-        ).strip()
-
-        if entry.get("rightsIdentifier") or entry.get("rights"):
-            norm_id = (entry.get("rightsIdentifier") or "").strip().lower()
-            norm_name = (entry.get("rights") or "").strip().lower()
-            if norm_id in _KNOWN_NON_SPDX or norm_name in _KNOWN_NON_SPDX:
-                out.append(entry)
+        if not e.get("rightsIdentifier") and not _license_info_known(e):
+            texts = [v for k, v in e.items() if k != "lang" and isinstance(v, str) and v.strip()]
+            if any(_is_rights_junk(t) for t in texts):
                 continue
-
-        spdx_from_url = None
-        for key in ("rightsUri", "rightsURI", "rights"):
-            val = entry.get(key, "")
-            if isinstance(val, str):
-                spdx_from_url = _match_cc_url(val)
-                if spdx_from_url:
-                    break
-        if not spdx_from_url:
-            spdx_from_url = _match_cc_url(all_text)
-
-        if spdx_from_url and spdx_from_url in _BY_SPDX:
-            rec = _BY_SPDX[spdx_from_url]
-            out.append({
-                "rights": rec["name"],
-                "rightsIdentifier": rec["spdx"],
-                "rightsIdentifierScheme": "SPDX",
-                "schemeUri": "https://spdx.org/licenses/",
-                "rightsUri": rec["uri"],
-            })
+        key = e.get("rightsIdentifier") or e.get("rights")
+        if key in seen:
             continue
-
-        normalized = normalize_rights_entry(entry)
-        if normalized.get("rightsIdentifierScheme") == "SPDX":
-            out.append(normalized)
-            continue
-
-        if _is_rights_junk(all_text):
-            continue
-        if any(
-            _is_rights_junk(str(v).strip())
-            for v in entry.values()
-            if isinstance(v, str) and v.strip()
-        ):
-            continue
-
-        out.append(entry)
-
+        seen.add(key)
+        out.append(e)
     return out
+
+
+def _license_info_known(entry) -> bool:
+    return _normalize_license(entry.get("rights") or "") is not None
 
 
 # ---------------------------------------------------------------------------

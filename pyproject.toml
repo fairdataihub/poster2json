@@ -52,6 +52,8 @@ classifiers = [
 
 python = "^3.10"
 click = "^8.0"
+# The shared license policy (fairly.licenses)
+fair-ly-accurate = ">=0.8.0"
 
 # ML/AI dependencies
 torch = ">=2.0.0"

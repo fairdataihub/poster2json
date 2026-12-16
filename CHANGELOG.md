@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **License normalization uses the shared policy in `fairly.licenses`** (fair-ly-accurate 0.8.0, a new dependency), the same one poster-repo-to-json and envision-discovery use. `normalize_rights_entry` and `normalize_rights_list` keep their names. They now also read spdx.org and opensource.org URLs, all Creative Commons versions, German Creative Commons names and whole license sentences. "All rights reserved" becomes the In Copyright rights statement. A license URL in the deposit is kept, but a non-license URL is replaced by the license's own. Repeats of one license are dropped. The poster boilerplate patterns (templates, funding notes) stay here.
+
 ## [0.10.6] - 2026-11-16
 
 ### Changed
