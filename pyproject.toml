@@ -105,7 +105,7 @@ pylint = "~2.15"
 wrapt = "*"
 
 # Testing
-pytest = "^7.1"
+pytest = ">=7.1,<10.0"
 pytest-describe = "^2.0"
 pytest-cov = "^3.0"
 
